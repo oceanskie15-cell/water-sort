@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water Sort - Puzzle Color</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#6a2bb8;--bg2:#1a0838;--ink:#fff;--glass:rgba(255,255,255,.9);--gfill:rgba(255,255,255,.13);--pill:rgba(255,255,255,.15);--btn:#ffb300;--btnink:#4a2400;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+
+
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 28%,var(--bg1),var(--bg2) 72%);color:var(--ink);font-family:Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 4px}
+h1{font-family:'Lilita One',Fredoka,sans-serif;font-size:1.8rem;font-weight:400;margin:0;color:#ffc933;paint-order:stroke fill;-webkit-text-stroke:6px #6b2a00;text-shadow:0 4px 0 #6b2a00;letter-spacing:.5px}
+.stats{display:flex;gap:8px}
+.pill{background:var(--pill);border-radius:999px;padding:4px 12px;font-weight:500;font-size:.95rem}
+main{flex:1;min-height:0}
+canvas{display:block;touch-action:none}
+footer{display:flex;justify-content:center;gap:12px;padding:8px 16px 16px}
+button{font:inherit;font-weight:700;background:var(--btn);color:var(--btnink);border:0;border-radius:999px;padding:10px 26px;cursor:pointer;box-shadow:0 4px 0 #a86200}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#win{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,20,40,.45)}
+#win div{background:var(--bg1);color:var(--ink);border-radius:24px;padding:28px 36px;text-align:center}
+#win h2{margin:0 0 6px;font-size:1.6rem}
+#win p{margin:0 0 18px}
+#ad,#cs{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,0,30,.72)}
+.adbox{width:min(320px,88vw);background:var(--bg1);border-radius:22px;padding:16px;text-align:center}
+.adscreen{height:170px;border-radius:14px;display:grid;place-items:center;font-size:1.3rem;color:#fff;background:linear-gradient(120deg,#ff4d6d,#ffb300,#38b6ff,#b266ff,#ff4d6d);background-size:300% 100%;animation:adbg 4s linear infinite}
+@keyframes adbg{to{background-position:300% 0}}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.2);margin:12px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#ffb300}
+.adbox p{margin:8px 0}
+.ghost{background:transparent;color:var(--ink);box-shadow:none;border:2px solid var(--pill);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Water Sort - Puzzle Color</h1>
+  <div class="stats"><span class="pill">Level <b id="lv">1</b></span><span class="pill">Moves <b id="mv">0</b></span></div>
+</header>
+<main><canvas id="c" aria-label="Water sort puzzle board"></canvas></main>
+<footer><button id="undo">Undo</button><button id="again">Restart</button><button id="snd">Sound on</button><button id="prv">Privacy</button></footer>
+<div id="win" hidden><div><h2>Level complete</h2><p id="wm"></p><button id="nx">Next level</button></div></div>
+<div id="ad" hidden><div class="adbox"><div class="adscreen">Your ad plays here</div><div class="bar"><i id="adb"></i></div><p id="adt"></p><button id="adx" hidden>Unlock bottle</button><br><button id="adc" class="ghost">Close</button></div></div>
+<div id="cs" hidden><div class="adbox"><h2 style="margin:0 0 8px">Ads and privacy</h2><p>This game is free and shows optional ads from Google AdMob. Ads may use your device advertising ID. Tap Accept for personalised ads, or Decline for non-personalised ads. You can change this any time from the Privacy button. The game never sees any other player's data.</p><p><a id="pl" href="#" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">Read our privacy policy</a></p><button id="csy">Accept</button><br><button id="csn" class="ghost">Decline</button></div></div>
+<script>
+const CAP=4,W=44,H=140,GAP=26,RH=H+120,TOP=140;
+let lock=false,xi=-1,adT=0,adRun=false;const AD_LEN=6;
+const COLORS=['#d7263d','#ff8c1a','#f5c000','#2fb83a','#17c3b2','#38b6ff','#2447e0','#b266ff','#ff5fa8','#f7c9b8','#9aa5b1'];
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+let lvl=1;try{lvl=+localStorage.getItem('wsp-level')||1}catch(e){}
+let B=[],init='',hist=[],sel=-1,moves=0,anim=null,won=false,lf=[],pos=[],sc=1,ox=0,oy=0,dpr=1,cw=0,ch=0,T=0,last=0,glass='#fff',gfill='#fff3';
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const D0=.55,D2=.45;
+const FX=[];let AC=null,snd=true;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function pourSnd(d){const c=ac();if(!c||!snd)return;const n=c.sampleRate*d|0,buf=c.createBuffer(1,n,c.sampleRate),b=buf.getChannelData(0);for(let i=0;i<n;i++)b[i]=Math.random()*2-1;
+  const src=c.createBufferSource();src.buffer=buf;const f=c.createBiquadFilter(),t=c.currentTime;f.type='bandpass';f.Q.value=2.2;f.frequency.setValueAtTime(500,t);f.frequency.exponentialRampToValueAtTime(1500,t+d);
+  const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.08);g.gain.setValueAtTime(.35,t+Math.max(.1,d-.12));g.gain.linearRampToValueAtTime(0,t+d);
+  const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=14;lg.gain.value=.12;lfo.connect(lg);lg.connect(g.gain);lfo.start(t);lfo.stop(t+d);
+  src.connect(f);f.connect(g);g.connect(c.destination);src.start(t)}
+function chime(big){const c=ac();if(!c||!snd)return;[1046.5,1318.5,1568,2093].slice(0,big?4:3).forEach((fq,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.09;o.type='triangle';o.frequency.value=fq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.55)})}
+function adBadge(x,y){
+  cx.save();cx.translate(x,y);cx.beginPath();tube();cx.fillStyle='rgba(20,5,50,.55)';cx.fill();
+  const p=1+.07*Math.sin(T*5);cx.translate(0,H/2);cx.scale(p,p);
+  const g=cx.createLinearGradient(0,-20,0,20);g.addColorStop(0,'#ff7a90');g.addColorStop(1,'#e0173f');
+  cx.fillStyle=g;cx.strokeStyle='#fff';cx.lineWidth=3;cx.beginPath();cx.arc(0,0,21,0,7);cx.fill();cx.stroke();
+  cx.fillStyle='#fff';cx.beginPath();cx.moveTo(-5,-9);cx.lineTo(9,0);cx.lineTo(-5,9);cx.closePath();cx.fill();
+  cx.font='700 13px Fredoka,sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#7a0b24';cx.strokeText('AD',0,38);cx.fillText('AD',0,38);
+  cx.restore();
+}
+// Simulated rewarded ad. To earn money, replace the timer in frame() with a real rewarded-ad SDK and call adFinish() when it reports the reward.
+function simAd(){adT=0;adRun=true;sel=-1;document.getElementById('ad').hidden=false;document.getElementById('adx').hidden=true;document.getElementById('adb').style.width='0'}
+// ---- Google AdMob (real rewarded ads, only inside the installed Android app) ----
+// These values are filled in automatically by scripts/configure-ads.js during the build:
+//  debug build   -> Google test ad unit, testing mode ON (safe, never tap live ads)
+//  release build -> your own ADMOB_REWARDED_ID secret, testing mode OFF
+const ADS={testing:true,rewardedId:'ca-app-pub-3940256099942544/5224354917',privacyUrl:'__PRIVACY_URL__'};
+const AM=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.AdMob:null;
+const CK='wsp-consent';
+function consentVal(){try{return localStorage.getItem(CK)}catch(e){return null}}
+let adsReady=null,adBusy=false;
+function startAds(){
+  if(!AM)return Promise.resolve();
+  if(adsReady)return adsReady;
+  adsReady=(async()=>{
+    // Google's consent form (UMP): shown automatically where the law requires it (EEA, UK and some other regions).
+    try{const i=await AM.requestConsentInfo();if(i.isConsentFormAvailable&&i.status==='REQUIRED')await AM.showConsentForm()}catch(e){}
+    try{await AM.initialize({initializeForTesting:ADS.testing,tagForChildDirectedTreatment:false,tagForUnderAgeOfConsent:false})}catch(e){adsReady=null;throw e}
+  })();
+  return adsReady;
+}
+async function openAd(){
+  if(!AM){simAd();return}
+  if(adBusy)return;
+  if(!consentVal()){sel=-1;document.getElementById('cs').hidden=false;return}
+  adBusy=true;sel=-1;
+  let got=false,hs=[];
+  const clear=()=>{hs.forEach(h=>{try{h.remove()}catch(e){}});hs=[]};
+  try{
+    await startAds();
+    hs.push(await AM.addListener('onRewardedVideoAdReward',()=>{got=true}));
+    hs.push(await AM.addListener('onRewardedVideoAdDismissed',()=>{clear();adBusy=false;if(got)adFinish()}));
+    hs.push(await AM.addListener('onRewardedVideoAdFailedToShow',()=>{clear();adBusy=false}));
+    await AM.prepareRewardVideoAd({adId:ADS.rewardedId,isTesting:ADS.testing,npa:consentVal()!=='yes'});
+    await AM.showRewardVideoAd();
+  }catch(e){clear();adBusy=false;alert('Ad is not available right now. Please try again in a moment.')}
+}
+function answer(v){try{localStorage.setItem(CK,v)}catch(e){}document.getElementById('cs').hidden=true;startAds().catch(()=>{})}
+document.getElementById('pl').href=ADS.privacyUrl;
+document.getElementById('csy').onclick=()=>answer('yes');
+document.getElementById('csn').onclick=()=>answer('no');
+document.getElementById('prv').onclick=()=>{document.getElementById('cs').hidden=false};
+if(AM){if(consentVal())startAds().catch(()=>{});else document.getElementById('cs').hidden=false}
+function adFinish(){lock=false;adRun=false;document.getElementById('ad').hidden=true;FX.push({i:xi,t:0,ps:Array.from({length:18},(_,k)=>({a:rnd()*6.283,v:60+rnd()*100,c:COLORS[k%COLORS.length],s:3+rnd()*3}))});chime(true)}
+function star(x,y,r,al,col){cx.save();cx.globalAlpha=Math.max(0,al);cx.fillStyle=col||'#fff3a0';cx.shadowColor='#ffd54a';cx.shadowBlur=10;cx.beginPath();for(let k=0;k<8;k++){const a=k*Math.PI/4-Math.PI/2,rr=k%2?r*.3:r;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.fill();cx.restore()}
+let _s=7;const rnd=()=>(_s=(_s*16807)%2147483647)/2147483647;
+const SP=Array.from({length:46},()=>[(rnd()-.5)*(W-8),rnd()*H,rnd()]);
+const CF=Array.from({length:40},()=>({x:rnd(),y:rnd(),v:.02+rnd()*.04,r:rnd()*6,c:COLORS[rnd()*COLORS.length|0],s:1+rnd()}));
+
+function theme(){const s=getComputedStyle(document.documentElement);glass=s.getPropertyValue('--glass').trim();gfill=s.getPropertyValue('--gfill').trim()}
+function poly(px,py,th){const c=Math.cos(th),s=Math.sin(th);return[[-W/2,0],[W/2,0],[W/2,H],[-W/2,H]].map(([x,y])=>[px+x*c-y*s,py+x*s+y*c])}
+function area(p,ys){const o=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],ia=a[1]>=ys,ib=b[1]>=ys;if(ia)o.push(a);if(ia!==ib){const t=(ys-a[1])/(b[1]-a[1]);o.push([a[0]+t*(b[0]-a[0]),ys])}}let s=0;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2}
+function chord(p,y){const xs=[];for(let i=0;i<4;i++){const a=p[i],b=p[(i+1)%4];if((a[1]-y)*(b[1]-y)<0)xs.push(a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))}return xs.length>1?[Math.min(...xs),Math.max(...xs)]:null}
+function surf(p,v){const A=v*W*H/CAP;let lo=Math.min(...p.map(q=>q[1])),hi=Math.max(...p.map(q=>q[1]));for(let i=0;i<22;i++){const m=(lo+hi)/2;if(area(p,m)>A)lo=m;else hi=m}return hi}
+function solve(v,dir){let lo=0,hi=2,A=v*W*H/CAP;for(let i=0;i<22;i++){const m=(lo+hi)/2,th=dir*m;if(area(poly(0,0,th),dir*W/2*Math.sin(th))>A)lo=m;else hi=m}return hi}
+function tube(){const r=18;cx.moveTo(-W/2,0);cx.lineTo(-W/2,H-r);cx.arcTo(-W/2,H,-W/2+r,H,r);cx.lineTo(W/2-r,H);cx.arcTo(W/2,H,W/2,H-r,r);cx.lineTo(W/2,0)}
+const done=b=>b.length===CAP&&b.every(x=>x===b[0]);
+const layersOf=i=>B[i].map(c=>({c,v:1}));
+function cut(L,amt){for(let k=L.length-1;k>=0&&amt>1e-6;k--){const d=Math.min(L[k].v,amt);L[k].v-=d;amt-=d}return L.filter(l=>l.v>1e-4)}
+
+function drawB(px,py,th,L,full){
+  const p=poly(px,py,th);
+  cx.save();cx.translate(px,py);cx.rotate(th);
+  cx.beginPath();tube();cx.fillStyle=gfill;cx.fill();
+  cx.save();cx.clip();cx.rotate(-th);cx.translate(-px,-py);
+  let cum=0;const ys=L.map(l=>surf(p,cum+=l.v));
+  for(let k=L.length-1;k>=0;k--){cx.fillStyle=COLORS[L[k].c];cx.fillRect(px-200,ys[k],400,500)}
+  if(L.length){const yy=ys[L.length-1],cc=chord(p,yy);if(cc){const mx=(cc[0]+cc[1])/2,rx=(cc[1]-cc[0])/2;cx.fillStyle=COLORS[L[L.length-1].c];cx.beginPath();cx.ellipse(mx,yy,rx,rx*.3,0,0,7);cx.fill();cx.fillStyle='rgba(255,255,255,.28)';cx.fill();cx.strokeStyle='rgba(255,255,255,.6)';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(mx,yy,rx,rx*.3,0,0,Math.PI);cx.stroke()}}
+  const c=Math.cos(th),s=Math.sin(th);
+  for(let k=0;k<L.length;k++){
+    const top=ys[k],bot=k?ys[k-1]:1e9;
+    for(let i=0;i<SP.length;i++){
+      const q=SP[i],wx=px+q[0]*c-q[1]*s,wy=py+q[0]*s+q[1]*c;
+      if(wy<top||wy>bot)continue;
+      const tw=Math.sin(T*3+q[2]*9+k);
+      cx.fillStyle=tw>.35?'rgba(255,255,255,.95)':(tw<-.5?'rgba(0,0,0,.3)':'rgba(255,255,255,.35)');
+      const z=tw>.35?2.4:1.6;cx.fillRect(wx-z/2,wy-z/2,z,z);
+    }
+  }
+  cx.restore();
+  cx.save();cx.beginPath();tube();cx.clip();
+  const cg=cx.createLinearGradient(-W/2,0,W/2,0);
+  cg.addColorStop(0,'rgba(0,0,0,.42)');cg.addColorStop(.18,'rgba(255,255,255,0)');cg.addColorStop(.3,'rgba(255,255,255,.28)');cg.addColorStop(.42,'rgba(255,255,255,0)');cg.addColorStop(.8,'rgba(0,0,0,.08)');cg.addColorStop(1,'rgba(0,0,0,.5)');
+  cx.fillStyle=cg;cx.fillRect(-W/2,0,W,H);
+  const bg=cx.createLinearGradient(0,H-26,0,H);bg.addColorStop(0,'rgba(0,0,0,0)');bg.addColorStop(1,'rgba(0,0,0,.35)');cx.fillStyle=bg;cx.fillRect(-W/2,H-26,W,26);
+  cx.restore();
+  cx.beginPath();tube();cx.lineCap='round';cx.lineJoin='round';
+  cx.strokeStyle='rgba(255,255,255,.7)';cx.lineWidth=3.5;cx.stroke();
+  cx.strokeStyle='rgba(190,175,255,.6)';cx.lineWidth=1.5;cx.stroke();
+  const hl=cx.createLinearGradient(0,14,0,H-30);hl.addColorStop(0,'rgba(255,255,255,.9)');hl.addColorStop(1,'rgba(255,255,255,.1)');
+  cx.beginPath();cx.moveTo(-W/2+11,18);cx.lineTo(-W/2+11,H-34);cx.strokeStyle=hl;cx.lineWidth=5;cx.stroke();
+  cx.beginPath();cx.moveTo(W/2-8,24);cx.lineTo(W/2-8,H-44);cx.strokeStyle='rgba(255,255,255,.3)';cx.lineWidth=2;cx.stroke();
+  const m0=full?COLORS[L[0].c]:'#8499d6',mg=cx.createLinearGradient(-W/2-6,0,W/2+6,0);
+  mg.addColorStop(0,'#3b4690');mg.addColorStop(.25,full?m0:'#e9eeff');mg.addColorStop(.6,m0);mg.addColorStop(1,'#2e3680');
+  cx.fillStyle=mg;cx.strokeStyle='#23245f';cx.lineWidth=2;
+  cx.beginPath();cx.rect(-W/2-6,-10,W+12,15);cx.fill();cx.stroke();
+  cx.beginPath();cx.ellipse(0,-10,W/2+6,4.5,0,0,7);cx.fillStyle='#dfe6ff';cx.fill();cx.stroke();
+  cx.beginPath();cx.ellipse(0,-10,W/2-1,2.8,0,0,7);cx.fillStyle='rgba(30,20,80,.75)';cx.fill();
+  cx.restore();
+}
+
+function stream(a,lx,ly,p){
+  const tp=pos[a.t],ys=surf(poly(tp.x,tp.y,0),B[a.t].length+a.cnt*p);
+  const fl=Math.min(1,p*8)*Math.min(1,(1-p)*8+.15),w=8*fl;
+  if(ys<=ly)return;
+  cx.fillStyle=COLORS[a.c];
+  cx.beginPath();cx.moveTo(lx-w/2,ly);cx.lineTo(lx+w/2,ly);cx.lineTo(lx+w*.4,ys);cx.lineTo(lx-w*.4,ys);cx.fill();
+  cx.strokeStyle='rgba(255,255,255,.55)';cx.lineWidth=1.6;cx.setLineDash([7,11]);cx.lineDashOffset=-T*150;
+  cx.beginPath();cx.moveTo(lx-w/5,ly);cx.lineTo(lx-w/5,ys);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle=COLORS[a.c];
+  for(let k=0;k<3;k++){const y=ly+((T*170+k*37)%Math.max(8,ys-ly));cx.beginPath();cx.arc(lx+Math.sin(T*9+k)*(w*.7),y,2.2*fl+.4,0,7);cx.fill()}
+  cx.strokeStyle=COLORS[a.c];cx.lineWidth=2;cx.globalAlpha=.7*fl;
+  cx.beginPath();cx.ellipse(lx,ys,9+4*Math.sin(T*18),3,0,0,7);cx.stroke();cx.globalAlpha=1;
+}
+
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;T+=dt;
+  if(adRun){adT+=dt;const r=Math.min(1,adT/AD_LEN);document.getElementById('adb').style.width=r*100+'%';document.getElementById('adt').textContent=r<1?'Ad ends in '+Math.ceil(AD_LEN-adT)+'s':'Ad complete';if(r>=1){adRun=false;document.getElementById('adx').hidden=false}}
+  const a=anim;
+  if(a){
+    a.tm+=dt;
+    if(a.ph===0&&a.tm>=D0){a.ph=1;a.tm=0;pourSnd(a.D1)}
+    if(a.ph===1&&a.tm>=a.D1){
+      const tl=solve(a.V0-a.cnt,a.dir),P=pin(a,tl);a.end={x:P[0],y:P[1],th:a.dir*tl};
+      for(let k=0;k<a.cnt;k++){B[a.s].pop();B[a.t].push(a.c)}
+      if(done(B[a.t])){FX.push({i:a.t,t:0,ps:Array.from({length:22},(_,k)=>({a:rnd()*6.283,v:60+rnd()*110,c:k%3?'#ffd54a':COLORS[a.c],s:3+rnd()*4}))});setTimeout(()=>chime(),120)}
+      a.ph=2;a.tm=0;
+    }
+    if(a.ph===2&&a.tm>=D2){anim=null;hud();check()}
+  }
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,cw,ch);
+  cx.globalAlpha=.75;
+  for(const f of CF){cx.save();cx.translate(f.x*cw+Math.sin(T+f.r)*10,((f.y+T*f.v)%1)*ch);cx.rotate(T*f.s+f.r);cx.fillStyle=f.c;cx.fillRect(-4,-1.5,8*f.s/1.5,3);cx.restore()}
+  cx.globalAlpha=1;
+  cx.translate(ox,oy);cx.scale(sc,sc);
+  const A=anim;
+  for(let i=0;i<B.length;i++){const q=pos[i],y0=q.y+H+2;
+    cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.ellipse(q.x,y0+4,W*.85,9,0,0,7);cx.fill();
+    const pg=cx.createRadialGradient(q.x,y0,2,q.x,y0,W*.8);pg.addColorStop(0,'rgba(255,255,255,.32)');pg.addColorStop(1,'rgba(255,255,255,.05)');
+    cx.fillStyle=pg;cx.beginPath();cx.ellipse(q.x,y0,W*.8,8,0,0,7);cx.fill()}
+  for(let i=0;i<B.length;i++){
+    if(A&&i===A.s)continue;
+    const L=layersOf(i);
+    if(A&&A.ph===1&&i===A.t)L.push({c:A.c,v:A.cnt*Math.min(1,A.tm/A.D1)});
+    lf[i]+=((sel===i?1:0)-lf[i])*Math.min(1,dt*14);
+    const fx=FX.find(f=>f.i===i),hop=fx&&fx.t<.6?-16*Math.sin(fx.t/.6*Math.PI):0;
+    if(fx){const gx=pos[i].x,gy=pos[i].y+H/2,gl=cx.createRadialGradient(gx,gy,5,gx,gy,110);gl.addColorStop(0,'rgba(255,230,120,'+Math.max(0,.55*(1-fx.t/1.4))+')');gl.addColorStop(1,'rgba(255,230,120,0)');cx.fillStyle=gl;cx.fillRect(gx-120,pos[i].y-40,240,H+90)}
+    drawB(pos[i].x,pos[i].y-22*lf[i]+hop,0,L,done(B[i]));
+    if(done(B[i]))star(pos[i].x,pos[i].y-30+hop,6+2*Math.sin(T*4+i),.65+.35*Math.sin(T*4+i));
+    if(i===xi&&lock)adBadge(pos[i].x,pos[i].y);
+  }
+  for(let n=FX.length-1;n>=0;n--){const f=FX[n];f.t+=dt;if(f.t>1.4){FX.splice(n,1);continue}
+    const q=pos[f.i],e=f.t/1.4,qx=q.x,qy=q.y-10;
+    cx.strokeStyle='rgba(255,226,110,'+(1-e)+')';cx.lineWidth=4*(1-e)+1;cx.beginPath();cx.ellipse(qx,qy,16+70*e,6+22*e,0,0,7);cx.stroke();
+    for(const p of f.ps)star(qx+Math.cos(p.a)*p.v*f.t,qy+Math.sin(p.a)*p.v*f.t+130*f.t*f.t-30*f.t,p.s*(1-e*.6),1-e,p.c);
+  }
+  if(A){
+    const hm=pos[A.s],lip=lipOf(A);let x,y,th,L=layersOf(A.s);
+    if(A.ph===0){const u=ease(Math.min(1,A.tm/D0)),tl=solve(A.V0,A.dir),P=pin(A,tl);x=hm.x+(P[0]-hm.x)*u;y=hm.y+(P[1]-hm.y)*u;th=A.dir*tl*u}
+    else if(A.ph===1){const p=Math.min(1,A.tm/A.D1),tl=solve(A.V0-A.cnt*p,A.dir),P=pin(A,tl);x=P[0];y=P[1];th=A.dir*tl;L=cut(L,A.cnt*p)}
+    else{const u=ease(Math.min(1,A.tm/D2)),E=A.end;x=E.x+(hm.x-E.x)*u;y=E.y+(hm.y-E.y)*u;th=E.th*(1-u)}
+    drawB(x,y,th,L,A.ph===2&&done(B[A.s]));
+    if(A.ph===1)stream(A,lip[0],lip[1],Math.min(1,A.tm/A.D1));
+  }
+  requestAnimationFrame(frame);
+}
+function lipOf(a){return[pos[a.t].x-a.dir*8,pos[a.t].y-108]}
+function pin(a,tl){const l=lipOf(a),q=a.dir*tl;return[l[0]-a.dir*W/2*Math.cos(q),l[1]-a.dir*W/2*Math.sin(q)]}
+
+function canPour(s,t){const a=B[s],b=B[t];return a.length&&b.length<CAP&&(!b.length||b[b.length-1]===a[a.length-1])}
+function tap(i){
+  if(anim||won)return;
+  if(i===xi&&lock){openAd();return}
+  if(sel<0){if(B[i].length)sel=i;return}
+  if(sel===i){sel=-1;return}
+  if(canPour(sel,i)){
+    const s=sel,a=B[s],c=a[a.length-1];let run=0;for(let k=a.length-1;k>=0&&a[k]===c;k--)run++;
+    const cnt=Math.min(run,CAP-B[i].length);
+    hist.push(JSON.stringify(B));moves++;
+    anim={s,t:i,c,cnt,ph:0,tm:0,D1:.5+.38*cnt,dir:pos[i].x>=pos[s].x?1:-1,V0:a.length};sel=-1;hud();
+  }else sel=B[i].length?i:-1;
+}
+function check(){
+  if(B.every(b=>!b.length||done(b))){won=true;setTimeout(()=>chime(true),450);setTimeout(()=>{document.getElementById('wm').textContent='Solved in '+moves+' moves';document.getElementById('win').hidden=false},450)}
+}
+function hud(){document.getElementById('lv').textContent=lvl;document.getElementById('mv').textContent=moves;document.getElementById('undo').disabled=!hist.length||!!anim}
+function layout(){
+  const r=cv.parentElement.getBoundingClientRect();dpr=window.devicePixelRatio||1;cw=r.width;ch=r.height;
+  cv.width=cw*dpr;cv.height=ch*dpr;cv.style.width=cw+'px';cv.style.height=ch+'px';
+  const n=B.length,rows=n<=6?1:2,cols=Math.ceil(n/rows),lw=cols*(W+GAP)-GAP,lh=TOP+(rows-1)*RH+H+24;
+  sc=Math.min((cw-16)/lw,ch/lh,1.5);ox=(cw-lw*sc)/2;oy=(ch-lh*sc)/2+8;
+  pos=B.map((_,i)=>({x:(i%cols)*(W+GAP)+W/2,y:TOP+Math.floor(i/cols)*RH}));
+}
+function newLevel(){
+  const n=Math.min(3+Math.floor((lvl-1)/2),11);let ok=false;
+  while(!ok){
+    const a=[];for(let c=0;c<n;c++)for(let i=0;i<CAP;i++)a.push(c);
+    for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
+    B=[];for(let i=0;i<n;i++)B.push(a.slice(i*CAP,i*CAP+CAP));
+    ok=!B.some(done);
+  }
+  B.push([],[]);xi=-1;lock=false;adRun=false;document.getElementById('ad').hidden=true;if(lvl>=3){B.push([]);xi=B.length-1;lock=true}init=JSON.stringify(B);lf=B.map(()=>0);
+  hist=[];sel=-1;moves=0;anim=null;won=false;document.getElementById('win').hidden=true;
+  layout();hud();
+}
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left-ox)/sc,y=(e.clientY-r.top-oy)/sc;let hit=-1;
+  pos.forEach((p,i)=>{if(Math.abs(x-p.x)<=(W+GAP)/2&&y>p.y-50&&y<p.y+H+16)hit=i});
+  ac();if(hit>=0)tap(hit);
+});
+document.getElementById('undo').onclick=()=>{if(anim||!hist.length)return;B=JSON.parse(hist.pop());moves=Math.max(0,moves-1);sel=-1;won=false;hud()};
+document.getElementById('again').onclick=()=>{if(anim)return;B=JSON.parse(init);hist=[];moves=0;sel=-1;won=false;document.getElementById('win').hidden=true;hud()};
+document.getElementById('nx').onclick=()=>{lvl++;try{localStorage.setItem('wsp-level',lvl)}catch(e){}newLevel()};
+document.getElementById('snd').onclick=e=>{snd=!snd;e.target.textContent=snd?'Sound on':'Sound off';ac()};
+document.getElementById('adx').onclick=adFinish;
+document.getElementById('adc').onclick=()=>{adRun=false;document.getElementById('ad').hidden=true};
+addEventListener('resize',layout);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+theme();newLevel();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
