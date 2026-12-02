@@ -108,7 +108,7 @@ async function openAd(){
     hs.push(await AM.addListener('onRewardedVideoAdFailedToShow',()=>{clear();adBusy=false}));
     await AM.prepareRewardVideoAd({adId:ADS.rewardedId,isTesting:ADS.testing,npa:consentVal()!=='yes'});
     await AM.showRewardVideoAd();
-  }catch(e){clear();adBusy=false;alert('Ad is not available right now. Please try again in a moment.')}
+  }catch(e){clear();adBusy=false;const d=e&&(e.message||e.code||JSON.stringify(e))||'unknown';alert('Ad is not available right now. Please try again in a moment.\n\n('+(ADS.testing?'test':'live')+' ad, reason: '+d+')')}
 }
 function answer(v){try{localStorage.setItem(CK,v)}catch(e){}document.getElementById('cs').hidden=true;startAds().catch(()=>{})}
 document.getElementById('pl').href=ADS.privacyUrl;
