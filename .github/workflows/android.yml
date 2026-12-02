@@ -1,0 +1,35 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Put your real AdMob APP ID in a repository secret named ADMOB_APP_ID (Settings > Secrets and variables > Actions).
+      # If it is missing, Google's test app ID is used.
+      ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+      PRIVACY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/privacy-policy.html
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm install
+      - run: npx cap add android
+      - run: node scripts/patch-android.js
+      - run: node scripts/configure-ads.js   # debug build: always Google TEST ads
+      - run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: water-sort-puzzle-color-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
