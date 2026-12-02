@@ -26,7 +26,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 #win div{background:var(--bg1);color:var(--ink);border-radius:24px;padding:28px 36px;text-align:center}
 #win h2{margin:0 0 6px;font-size:1.6rem}
 #win p{margin:0 0 18px}
-#ad,#cs{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,0,30,.72)}
+#ad,#cs,#up{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,0,30,.72)}
 .adbox{width:min(320px,88vw);background:var(--bg1);border-radius:22px;padding:16px;text-align:center}
 .adscreen{height:170px;border-radius:14px;display:grid;place-items:center;font-size:1.3rem;color:#fff;background:linear-gradient(120deg,#ff4d6d,#ffb300,#38b6ff,#b266ff,#ff4d6d);background-size:300% 100%;animation:adbg 4s linear infinite}
 @keyframes adbg{to{background-position:300% 0}}
@@ -46,6 +46,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 <div id="win" hidden><div><h2>Level complete</h2><p id="wm"></p><button id="nx">Next level</button></div></div>
 <div id="ad" hidden><div class="adbox"><div class="adscreen">Your ad plays here</div><div class="bar"><i id="adb"></i></div><p id="adt"></p><button id="adx" hidden>Unlock bottle</button><br><button id="adc" class="ghost">Close</button></div></div>
 <div id="cs" hidden><div class="adbox"><h2 style="margin:0 0 8px">Ads and privacy</h2><p>This game is free and shows optional ads from Google AdMob. Ads may use your device advertising ID. Tap Accept for personalised ads, or Decline for non-personalised ads. You can change this any time from the Privacy button. The game never sees any other player's data.</p><p><a id="pl" href="#" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">Read our privacy policy</a></p><button id="csy">Accept</button><br><button id="csn" class="ghost">Decline</button></div></div>
+<div id="up" hidden><div class="adbox"><h2 style="margin:0 0 8px">Update ready</h2><p id="upt">A new version has been downloaded.</p><button id="upy">Restart to update</button><br><button id="upn" class="ghost">Later</button></div></div>
 <script>
 const CAP=4,W=44,H=140,GAP=26,RH=H+120,TOP=140;
 let lock=false,xi=-1,adT=0,adRun=false;const AD_LEN=6;
@@ -115,6 +116,24 @@ document.getElementById('csy').onclick=()=>answer('yes');
 document.getElementById('csn').onclick=()=>answer('no');
 document.getElementById('prv').onclick=()=>{document.getElementById('cs').hidden=false};
 if(AM){if(consentVal())startAds().catch(()=>{});else document.getElementById('cs').hidden=false}
+// ---- In-app update (Google Play in-app updates). Downloads inside the app; the player never leaves it. Works only for installs from Google Play. ----
+const AU=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.AppUpdate:null;
+async function checkUpdate(){
+  if(!AU)return;
+  try{
+    const i=await AU.getAppUpdateInfo();
+    if(i.updateAvailability===3&&i.installStatus===11){showUpdate();return}   // already downloaded earlier
+    if(i.updateAvailability!==2||!i.flexibleUpdateAllowed)return;
+    await AU.addListener('onFlexibleUpdateStateChange',st=>{
+      if(st.installStatus===11)showUpdate();
+    });
+    await AU.startFlexibleUpdate();
+  }catch(e){}
+}
+function showUpdate(){document.getElementById('up').hidden=false}
+document.getElementById('upy').onclick=()=>{try{AU.completeFlexibleUpdate()}catch(e){}};
+document.getElementById('upn').onclick=()=>{document.getElementById('up').hidden=true};
+checkUpdate();
 function adFinish(){lock=false;adRun=false;document.getElementById('ad').hidden=true;FX.push({i:xi,t:0,ps:Array.from({length:18},(_,k)=>({a:rnd()*6.283,v:60+rnd()*100,c:COLORS[k%COLORS.length],s:3+rnd()*3}))});chime(true)}
 function star(x,y,r,al,col){cx.save();cx.globalAlpha=Math.max(0,al);cx.fillStyle=col||'#fff3a0';cx.shadowColor='#ffd54a';cx.shadowBlur=10;cx.beginPath();for(let k=0;k<8;k++){const a=k*Math.PI/4-Math.PI/2,rr=k%2?r*.3:r;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.fill();cx.restore()}
 let _s=7;const rnd=()=>(_s=(_s*16807)%2147483647)/2147483647;
