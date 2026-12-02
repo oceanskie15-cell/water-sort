@@ -6,28 +6,28 @@
 <title>Water Sort - Puzzle Color</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Lilita+One&display=swap" rel="stylesheet">
 <style>
-:root{--bg1:#6a2bb8;--bg2:#1a0838;--ink:#fff;--glass:rgba(255,255,255,.9);--gfill:rgba(255,255,255,.13);--pill:rgba(255,255,255,.15);--btn:#ffb300;--btnink:#4a2400;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg1:#6a2bb8;--bg2:#1a0838;--ink:#fff;--glass:rgba(255,255,255,.9);--gfill:rgba(255,255,255,.13);--pill:rgba(255,255,255,.15);--btn:#ffb300;--btnink:#4a2400;color-scheme:dark;box-sizing:border-box}
 
 
-html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
-body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 28%,var(--bg1),var(--bg2) 72%);color:var(--ink);font-family:Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html{height:100%;height:100dvh;overflow:hidden}
+body{position:fixed;inset:0;box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);margin:0;background:radial-gradient(ellipse at 50% 28%,var(--bg1),var(--bg2) 72%);color:var(--ink);font-family:Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 4px}
-h1{font-family:'Lilita One',Fredoka,sans-serif;font-size:1.8rem;font-weight:400;margin:0;color:#ffc933;paint-order:stroke fill;-webkit-text-stroke:6px #6b2a00;text-shadow:0 4px 0 #6b2a00;letter-spacing:.5px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:clamp(6px,1.5vh,12px) clamp(10px,3vw,16px) 4px;flex:none}
+h1{font-family:'Lilita One',Fredoka,sans-serif;font-size:clamp(1.1rem,5.2vw,1.8rem);font-weight:400;margin:0;color:#ffc933;paint-order:stroke fill;-webkit-text-stroke:5px #6b2a00;text-shadow:0 4px 0 #6b2a00;letter-spacing:.5px}
 .stats{display:flex;gap:8px}
 .pill{background:var(--pill);border-radius:999px;padding:4px 12px;font-weight:500;font-size:.95rem}
-main{flex:1;min-height:0}
+main{flex:1;min-height:0;min-width:0;overflow:hidden}
 canvas{display:block;touch-action:none}
-footer{display:flex;justify-content:center;gap:12px;padding:8px 16px 16px}
-button{font:inherit;font-weight:700;background:var(--btn);color:var(--btnink);border:0;border-radius:999px;padding:10px 26px;cursor:pointer;box-shadow:0 4px 0 #a86200}
+footer{display:flex;flex:none;flex-wrap:wrap;justify-content:center;gap:8px clamp(6px,2vw,12px);padding:8px clamp(8px,3vw,16px) clamp(10px,2vh,16px)}
+button{font:inherit;font-weight:700;background:var(--btn);color:var(--btnink);border:0;border-radius:999px;padding:clamp(8px,1.4vh,10px) clamp(12px,4vw,26px);font-size:clamp(.85rem,3.6vw,1rem);cursor:pointer;box-shadow:0 4px 0 #a86200}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 #win{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,20,40,.45)}
-#win div{background:var(--bg1);color:var(--ink);border-radius:24px;padding:28px 36px;text-align:center}
+#win div{max-width:90vw;max-height:90dvh;overflow:auto;background:var(--bg1);color:var(--ink);border-radius:24px;padding:28px 36px;text-align:center}
 #win h2{margin:0 0 6px;font-size:1.6rem}
 #win p{margin:0 0 18px}
 #ad,#cs,#up{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,0,30,.72)}
-.adbox{width:min(320px,88vw);background:var(--bg1);border-radius:22px;padding:16px;text-align:center}
+.adbox{width:min(320px,88vw);max-height:90vh;max-height:90dvh;overflow:auto;background:var(--bg1);border-radius:22px;padding:16px;text-align:center}
 .adscreen{height:170px;border-radius:14px;display:grid;place-items:center;font-size:1.3rem;color:#fff;background:linear-gradient(120deg,#ff4d6d,#ffb300,#38b6ff,#b266ff,#ff4d6d);background-size:300% 100%;animation:adbg 4s linear infinite}
 @keyframes adbg{to{background-position:300% 0}}
 .bar{height:8px;border-radius:9px;background:rgba(255,255,255,.2);margin:12px 0;overflow:hidden}
@@ -280,8 +280,14 @@ function hud(){document.getElementById('lv').textContent=lvl;document.getElement
 function layout(){
   const r=cv.parentElement.getBoundingClientRect();dpr=window.devicePixelRatio||1;cw=r.width;ch=r.height;
   cv.width=cw*dpr;cv.height=ch*dpr;cv.style.width=cw+'px';cv.style.height=ch+'px';
-  const n=B.length,rows=n<=6?1:2,cols=Math.ceil(n/rows),lw=cols*(W+GAP)-GAP,lh=TOP+(rows-1)*RH+H+24;
-  sc=Math.min((cw-16)/lw,ch/lh,1.5);ox=(cw-lw*sc)/2;oy=(ch-lh*sc)/2+8;
+  const n=B.length;let best=null;
+  for(let rows=1;rows<=Math.max(1,Math.min(4,n));rows++){
+    const cols=Math.ceil(n/rows),lw=cols*(W+GAP)-GAP,lh=TOP+(rows-1)*RH+H+24;
+    const k=Math.min((cw-96)/lw,ch/lh);
+    if(!best||k>best.k*1.02)best={rows,cols,lw,lh,k};
+  }
+  const rows=best.rows,cols=best.cols,lw=best.lw,lh=best.lh;
+  sc=Math.max(.2,Math.min(best.k,2.2));ox=(cw-lw*sc)/2;oy=(ch-lh*sc)/2+8;
   pos=B.map((_,i)=>({x:(i%cols)*(W+GAP)+W/2,y:TOP+Math.floor(i/cols)*RH}));
 }
 function newLevel(){
@@ -307,7 +313,7 @@ document.getElementById('nx').onclick=()=>{lvl++;try{localStorage.setItem('wsp-l
 document.getElementById('snd').onclick=e=>{snd=!snd;e.target.textContent=snd?'Sound on':'Sound off';ac()};
 document.getElementById('adx').onclick=adFinish;
 document.getElementById('adc').onclick=()=>{adRun=false;document.getElementById('ad').hidden=true};
-addEventListener('resize',layout);
+addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,150));if(window.ResizeObserver)new ResizeObserver(()=>layout()).observe(cv.parentElement);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
 theme();newLevel();requestAnimationFrame(frame);
 </script>
